@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="theme-color" content="#111827" />
+  <title>Elite – Sondage de satisfaction</title>
+  <meta name="description" content="Kiosk tactile de satisfaction client pour Elite Atelier Paris. Vote rapide, commentaire optionnel, statistiques locales." />
+  <style>
+    :root{
+      --bg1:#eef2f6; --gradA:#e8ecf8; --gradB:#f4ece9;
+      --text:#0f172a; --muted:#475569; --card:#ffffff; --accent:#3b82f6;
+      --ok:#10b981; --meh:#f59e0b; --bad:#ef4444;
+      --shadow:0 20px 60px rgba(0,0,0,.08),0 6px 20px rgba(0,0,0,.06);
+      --radius:24px; --radius-lg:28px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:var(--text);
+         background:radial-gradient(1200px 800px at 20% 10%,var(--gradA),transparent 60%),radial-gradient(1200px 900px at 80% 90%,var(--gradB),transparent 55%),var(--bg1);
+         overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent;}
+
+    header{display:flex;align-items:center;justify-content:flex-start;gap:14px;padding:22px 5vw 8px}
+    .logo{height:50px;width:auto;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.06))}
+    .brand{font-weight:800;letter-spacing:.6px;font-size:clamp(16px,2vw,18px);color:var(--muted)}
+    main{display:flex;flex-direction:column;align-items:center;justify-content:center;height:calc(100dvh - 140px);padding:0 5vw}
+    .header{text-align:center;max-width:1100px}
+    h1{margin:.1em 0 .3em;font-size:clamp(28px,5.2vw,54px);line-height:1.08}
+    .subtitle{font-size:clamp(14px,2.1vw,18px);color:#64748b}
+
+    .card{width:min(1200px,96vw);background:var(--card);border-radius:var(--radius-lg);box-shadow:var(--shadow);
+          padding:clamp(20px,4vh,36px) clamp(20px,4vw,36px);position:relative;overflow:hidden;margin-top:18px}
+
+    .choices{display:grid;grid-template-columns:repeat(3,1fr);gap:min(2vw,22px)}
+    .choice{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:clamp(18px,3.2vw,36px);
+            border-radius:var(--radius);border:1px solid rgba(0,0,0,.05);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 24px rgba(0,0,0,.05);
+            cursor:pointer;transition:transform .15s ease,box-shadow .2s ease;min-height:clamp(140px,22vh,240px)}
+    .choice:active{transform:translateY(1px) scale(.995)}
+    .choice .emoji{font-size:clamp(42px,6.4vw,76px);line-height:1}
+    .choice .label{margin-top:12px;font-size:clamp(18px,2.4vw,26px);font-weight:800;color:#fff;letter-spacing:.2px}
+
+    .ok{background:linear-gradient(160deg,#14b8a6 0%,var(--ok) 60%)}
+    .meh{background:linear-gradient(160deg,#fbbf24 0%,var(--meh) 60%)}
+    .bad{background:linear-gradient(160deg,#fb7185 0%,var(--bad) 60%)}
+
+    .toast{position:fixed;left:50%;top:3.2vh;transform:translateX(-50%);background:#111827;color:#fff;padding:14px 18px;border-radius:14px;
+           box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;z-index:120;font-size:clamp(14px,1.8vw,18px)}
+    .toast.show{opacity:1;transform:translate(-50%,0)}
+
+    /* ===== Nouveau nudge pleine page ===== */
+    .nudge{position:fixed;inset:0;display:grid;place-items:center;background:rgba(17,24,39,.55);backdrop-filter:blur(6px);
+           opacity:0;pointer-events:none;transition:opacity .35s ease;z-index:150}
+    .nudge.show{opacity:1;pointer-events:auto}
+    .nudge-card{width:min(880px,92vw);background:linear-gradient(180deg,#ffffff 0%,#f8fafc 100%);
+                border-radius:28px;box-shadow:0 28px 90px rgba(0,0,0,.28);padding:clamp(28px,5vw,56px);text-align:center}
+    .nudge-icon{font-size:clamp(72px,8.5vw,110px);color:var(--accent);filter:drop-shadow(0 6px 16px rgba(59,130,246,.35));animation:floaty 2s ease-in-out infinite}
+    .nudge-title{margin:.4em 0 .2em;font-weight:900;font-size:clamp(28px,4.6vw,48px);letter-spacing:.2px;color:#0f172a}
+    .nudge-sub{color:#475569;font-size:clamp(14px,2.2vw,18px)}
+    .nudge-cta{margin-top:18px;display:inline-flex;align-items:center;gap:10px;padding:14px 18px;border-radius:14px;
+               background:var(--accent);color:#fff;border:none;cursor:pointer;font-weight:800;font-size:clamp(16px,2.5vw,18px);box-shadow:0 10px 24px rgba(59,130,246,.35)}
+    .nudge-cta:active{transform:translateY(1px)}
+    @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}
+
+    }
+
+    /* Modal commentaire */
+    .modal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(17,24,39,.45);opacity:0;pointer-events:none;transition:opacity .25s ease;z-index:200}
+    .modal.open{opacity:1;pointer-events:auto}
+    .sheet{width:min(820px,94vw);background:var(--card);border-radius:24px;padding:28px;box-shadow:var(--shadow);transform:translateY(8px) scale(.98);opacity:.98;transition:transform .25s ease,opacity .25s ease}
+    .modal.open .sheet{transform:translateY(0) scale(1);opacity:1}
+    .sheet h3{margin:0 0 8px;font-size:clamp(20px,2.6vw,24px)}
+    .sheet p{margin:0 0 14px;color:var(--muted)}
+    textarea{width:100%;min-height:140px;max-height:42vh;border:1px solid #e5e7eb;border-radius:16px;padding:14px 16px;font:inherit;outline:none;resize:none;line-height:1.35;overflow:auto}
+    .helper{display:flex;justify-content:space-between;align-items:center;margin:8px 2px 0;color:#64748b;font-size:14px}
+    .modal-actions{display:flex;gap:12px;justify-content:flex-end;margin-top:16px}
+    .btn{padding:14px 18px;border-radius:14px;border:1px solid #e5e7eb;background:#fff;cursor:pointer;font-weight:700;font-size:16px}
+    .btn.primary{background:var(--accent);color:#fff;border-color:transparent}
+
+    /* Lock anti-spam */
+    .lock{position:absolute;inset:0;background:rgba(255,255,255,.65);display:grid;place-items:center;font-weight:800;font-size:clamp(16px,2vw,20px);
+          color:#111827;backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:.2s;z-index:125}
+    .lock.show{opacity:1;pointer-events:auto}
+
+    /* Admin */
+    .hotspot{position:fixed;right:0;bottom:0;width:90px;height:90px;z-index:10}
+    .admin{position:fixed;inset:0;background:rgba(17,24,39,.6);display:grid;place-items:center;opacity:0;pointer-events:none;transition:.25s;z-index:210}
+    .admin.open{opacity:1;pointer-events:auto}
+    .panel{width:min(980px,94vw);background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:22px}
+    .panel h2{margin:0 0 12px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+    .stat{background:#f8fafc;border:1px solid #e5e7eb;border-radius:16px;padding:16px}
+    .totals{display:flex;gap:16px;flex-wrap:wrap}
+    .totals .chip{background:#fff;border:1px solid #e5e7eb;border-radius:999px;padding:8px 12px;font-weight:700}
+    canvas{width:100%;height:260px;display:block}
+    .admin-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+
+    /* Commentaires list */
+    .comments-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+    .comments-head input{flex:1 1 260px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:12px;font:inherit}
+    .comments-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .comments-list{max-height:38vh;overflow:auto;border:1px solid #e5e7eb;border-radius:12px;background:#fff}
+    .comment-item{padding:10px 12px;border-bottom:1px solid #f1f5f9}
+    .comment-item:last-child{border-bottom:none}
+    .comment-date{font-size:12px;color:#64748b;margin-bottom:4px}
+    .comment-text{white-space:pre-wrap;word-break:break-word}
+
+    footer{position:fixed;left:0;right:0;bottom:0;padding:10px 18px;display:flex;justify-content:space-between;align-items:center;color:#475569;font-size:14px;pointer-events:none}
+    footer .sep{opacity:.3;margin:0 8px}
+
+    @media(max-width:820px){.choices{grid-template-columns:1fr}}
+    .admin-btn{
+        position:fixed;
+        right:calc(env(safe-area-inset-right,0px) + 14px);
+        bottom:calc(env(safe-area-inset-bottom,0px) + 14px);
+        width:44px; height:44px; border-radius:999px;
+        display:grid; place-items:center;
+        font-size:20px; line-height:1; background:rgba(17,24,39,.55); color:#fff;
+        border:1px solid rgba(255,255,255,.35);
+        box-shadow:0 10px 24px rgba(0,0,0,.18);
+        opacity:.55; transition:opacity .2s, transform .15s, background .2s;
+        z-index:160; /* au-dessus de la carte, sous la modale/admin */
+        cursor:pointer;
+    }
+    .admin-btn:hover{ opacity:.9; transform:translateY(-1px); }
+    .admin-btn:active{ transform:translateY(0); }
+    .admin-btn:focus-visible{ outline:2px solid #3b82f6; outline-offset:2px; }
+
+  </style>
+</head>
+<body>
+  <header role="banner" aria-label="En-tête">
+    <img class="logo" src="logo.png" alt="Logo Elite Atelier Paris" onerror="this.style.display='none'" />
+    <div class="brand">Sondage client</div>
+  </header>
+
+  <main id="main" role="main">
+    <div class="header">
+      <h1>Comment s’est passée votre visite&nbsp;?</h1>
+      <p class="subtitle">Touchez une option pour donner votre avis. Merci&nbsp;!</p>
+    </div>
+
+    <section class="card" aria-labelledby="question-title">
+      <h2 id="question-title" class="sr-only" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden">Sondage de satisfaction</h2>
+      <div class="choices" id="choices">
+        <button class="choice ok" data-key="ok" aria-label="Satisfait">
+          <div class="emoji" aria-hidden="true">😃</div>
+          <div class="label">Satisfait</div>
+        </button>
+        <button class="choice meh" data-key="meh" aria-label="Moyen">
+          <div class="emoji" aria-hidden="true">😐</div>
+          <div class="label">Moyen</div>
+        </button>
+        <button class="choice bad" data-key="bad" aria-label="Pas satisfait">
+          <div class="emoji" aria-hidden="true">😞</div>
+          <div class="label">Pas satisfait</div>
+        </button>
+      </div>
+
+      <div class="lock" id="lock">Merci 🙏 — écran disponible dans <span id="countdown">10</span>s</div>
+    </section>
+  </main>
+
+  <!-- Toast merci -->
+  <div class="toast" id="toast" role="status" aria-live="polite">Merci pour votre avis&nbsp;!</div>
+
+  <!-- Nouveau Nudge pleine page -->
+  <div class="nudge" id="nudge" role="dialog" aria-modal="true" aria-label="Invitation à voter">
+    <div class="nudge-card">
+      <div class="nudge-icon" aria-hidden="true">✨</div>
+      <div class="nudge-title">Votre avis compte</div>
+      <div class="nudge-sub">Touchez une des trois options pour évaluer votre visite</div>
+      <button class="nudge-cta" id="nudgeCta">Je donne mon avis</button>
+    </div>
+  </div>
+
+  <!-- Modal feedback -->
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="sheet">
+      <h3 id="modal-title">💬 Votre avis nous intéresse (facultatif)</h3>
+      <p>Laissez un commentaire (facultatif). Aucune donnée personnelle n’est collectée.</p>
+      <textarea id="feedback" placeholder="Écrivez votre message ici…" aria-label="Votre commentaire (facultatif)"></textarea>
+      <div class="helper">
+        <span id="charCount">0/280</span>
+        <span>Max 280 caractères</span>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="skip">Fermer</button>
+        <button class="btn primary" id="send">Envoyer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hotspot admin (appui long) -->
+  <div class="hotspot" id="hotspot" aria-hidden="true"></div>
+
+  <!-- Bouton admin discret -->
+  <button class="admin-btn" id="adminBtn" aria-label="Ouvrir l’administration" title="Administration">
+      ⚙️
+  </button>
+
+  <!-- Panneau admin -->
+  <div class="admin" id="admin" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+    <div class="panel">
+      <h2 id="admin-title">Tableau de bord – Administrateur</h2>
+      <div class="grid">
+        <div class="stat">
+          <h3>Totaux</h3>
+          <div class="totals" id="totals"></div>
+        </div>
+        <div class="stat">
+          <h3>Répartition</h3>
+          <canvas id="chart" width="600" height="260" aria-label="Graphique de répartition"></canvas>
+        </div>
+      </div>
+
+      <!-- Section Commentaires -->
+      <div class="stat" style="margin-top:16px">
+        <h3>Commentaires <small style="font-weight:500;color:#64748b">(<span id="commentsCount">0</span>)</small></h3>
+        <div class="comments-head">
+          <input id="commentSearch" type="search" placeholder="Rechercher un mot-clé…" />
+          <div class="comments-actions">
+            <button class="btn" id="copyComments">Copier</button>
+            <button class="btn" id="exportCsv">Exporter CSV</button>
+            <button class="btn" id="clearFeedback">Vider</button>
+          </div>
+        </div>
+        <div class="comments-list" id="commentsList" aria-label="Liste des commentaires"></div>
+      </div>
+
+      <div class="admin-actions">
+        <button class="btn" id="exportBtn">Exporter (JSON)</button>
+        <button class="btn" id="resetBtn">Réinitialiser</button>
+        <button class="btn primary" id="closeAdmin">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <footer role="contentinfo">
+    <div>© <span id="year"></span> Elite Home <span class="sep">•</span>Tous droits réservés</div>
+    <div>Version 1.6<span class="sep">•</span>Local&nbsp;only</div>
+  </footer>
+
+  <script>
+    // ========= Constantes & stockage =========
+    const STORAGE_KEY = 'kioskVotesV1';
+    const FEEDBACK_KEY = 'kioskFeedbackV1';
+    const PIN_KEY = 'kioskPin';
+    const PIN_CODE = localStorage.getItem(PIN_KEY) || '1234'; // défaut
+    const defaults = { ok:0, meh:0, bad:0, lastReset: new Date().toISOString() };
+
+    function loadVotes(){ try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {...defaults} }catch{ return {...defaults} } }
+    function saveVotes(v){ localStorage.setItem(STORAGE_KEY, JSON.stringify(v)); }
+    function loadFeedback(){ try{ return JSON.parse(localStorage.getItem(FEEDBACK_KEY)) || [] }catch{ return [] } }
+    function saveFeedback(a){ localStorage.setItem(FEEDBACK_KEY, JSON.stringify(a)); }
+
+    // ========= Sélecteurs =========
+    const toast = document.getElementById('toast');
+    const modal = document.getElementById('modal');
+    const feedbackEl = document.getElementById('feedback');
+    const sendBtn = document.getElementById('send');
+    const skipBtn = document.getElementById('skip');
+    const nudge = document.getElementById('nudge');
+    const nudgeCta = document.getElementById('nudgeCta');
+    const lock = document.getElementById('lock');
+    const countdown = document.getElementById('countdown');
+
+    const admin = document.getElementById('admin');
+    const chartCanvas = document.getElementById('chart');
+    const totalsBox = document.getElementById('totals');
+    const closeAdminBtn = document.getElementById('closeAdmin');
+    const resetBtn = document.getElementById('resetBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const adminBtn = document.getElementById('adminBtn');
+
+    // Commentaires UI
+    const commentsList = document.getElementById('commentsList');
+    const commentsCount = document.getElementById('commentsCount');
+    const commentSearch = document.getElementById('commentSearch');
+    const exportCsvBtn = document.getElementById('exportCsv');
+    const copyCommentsBtn = document.getElementById('copyComments');
+    const clearFeedbackBtn = document.getElementById('clearFeedback');
+
+    // ========= Helpers =========
+    function showToast(msg="Merci pour votre avis !", ms=1800){
+      toast.textContent = msg; toast.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(()=> toast.classList.remove('show'), ms);
+    }
+
+    const MAX_LEN = 280; const charCountEl = document.getElementById('charCount');
+    let votingSuspended = false; // empêche de voter pendant commentaire
+
+    function updateCounter(){
+      if(!charCountEl) return;
+      const len = feedbackEl.value.length;
+      charCountEl.textContent = `${len}/${MAX_LEN}`;
+      charCountEl.style.color = (len>MAX_LEN)? '#ef4444' : '#64748b';
+    }
+    function autoGrow(){
+      feedbackEl.style.height = 'auto';
+      feedbackEl.style.height = Math.min(feedbackEl.scrollHeight, window.innerHeight*0.42) + 'px';
+    }
+
+    function openModal(){
+      feedbackEl.value=''; modal.classList.add('open'); hideNudge();
+      setTimeout(()=>{ try{ feedbackEl.focus(); }catch{} autoGrow(); updateCounter(); }, 60);
+    }
+    function closeModal(){
+      modal.classList.remove('open');
+      votingSuspended = false;
+      startLock(10); // le verrou démarre lorsque l'utilisateur ferme/valide
+      resetIdle();
+    }
+
+    // ========= Reset quotidien (à l'ouverture + planifié 4h) =========
+    function sameDay(a,b){
+      return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+    }
+    (function dailyReset(){
+      const v = loadVotes();
+      const last = v.lastReset ? new Date(v.lastReset) : new Date(0);
+      const now = new Date();
+      if(!sameDay(last, now)){
+        const fresh = {...defaults, lastReset: now.toISOString()};
+        saveVotes(fresh);
+      }
+      const next = new Date(); next.setHours(4,0,0,0);
+      if(next <= now) next.setDate(next.getDate()+1);
+      setTimeout(()=>{
+        const fresh = {...defaults, lastReset: new Date().toISOString() };
+        saveVotes(fresh); updateAdminUI();
+      }, next - now);
+    })();
+
+    // ========= Verrou =========
+    let locked = false; let lockLeft = 0;
+    function startLock(seconds=10){
+      locked = true; lockLeft = seconds; countdown.textContent = lockLeft; lock.classList.add('show'); hideNudge();
+      clearInterval(startLock._int);
+      startLock._int = setInterval(()=>{
+        lockLeft--; countdown.textContent = lockLeft;
+        if(lockLeft<=0){
+          clearInterval(startLock._int); locked=false; lock.classList.remove('show'); resetIdle();
+        }
+      }, 1000);
+    }
+
+    // ========= Vote =========
+    function onVote(key){
+      if(locked || votingSuspended) return;
+      votingSuspended = true; // bloque immédiatement le double tap
+      const v = loadVotes(); v[key] = (v[key]||0)+1; saveVotes(v);
+      if(navigator.vibrate) try{ navigator.vibrate(15);}catch{}
+      showToast(); openModal(); updateAdminUI(); resetIdle();
+    }
+
+    // ========= Inactivité & nudge =========
+    let idleTimer=null; const IDLE_MS = 15000;
+    function canShowNudge(){ return !locked && !modal.classList.contains('open') && !admin.classList.contains('open'); }
+    function showNudge(){ if(canShowNudge()) nudge.classList.add('show'); }
+    function hideNudge(){ nudge.classList.remove('show'); }
+    function resetIdle(){ hideNudge(); clearTimeout(idleTimer); idleTimer = setTimeout(showNudge, IDLE_MS); }
+    ['pointerdown','mousemove','keydown','touchstart','visibilitychange'].forEach(evt=>{
+      window.addEventListener(evt, ()=>{ if(document.visibilityState==='hidden') return; resetIdle(); }, {passive:true});
+    });
+    // Fermer le nudge par clic sur la carte, le CTA ou l'overlay
+    nudge.addEventListener('click', (e)=>{
+      if(e.target===nudge || e.target===nudgeCta){ hideNudge(); }
+    });
+    window.addEventListener('keydown', (e)=>{
+      if(e.key==='Escape' && nudge.classList.contains('show')) hideNudge();
+    });
+
+    // ========= Listeners =========
+    document.querySelectorAll('.choice').forEach(btn=> btn.addEventListener('click', ()=> onVote(btn.dataset.key)) );
+
+    sendBtn.addEventListener('click', ()=>{
+      const txt = feedbackEl.value.trim();
+      if(txt.length > MAX_LEN){ showToast(`Max ${MAX_LEN} caractères`); return; }
+      if(txt){
+        const arr = loadFeedback();
+        arr.push({ at: new Date().toISOString(), text: txt });
+        saveFeedback(arr);
+        showToast('Merci pour votre commentaire !');
+      }
+      closeModal(); // verrou se lance ici
+    });
+
+    skipBtn.addEventListener('click', closeModal);
+    feedbackEl.addEventListener('input', ()=>{ updateCounter(); autoGrow(); });
+
+    adminBtn.addEventListener('click', ()=>{
+        // réutilise la même fonction PIN que le hotspot
+        if(typeof askPin === 'function'){ askPin(); }
+        else{
+            const pin = prompt('Entrer le code administrateur');
+            if(pin === (typeof PIN_CODE !== 'undefined' ? PIN_CODE : '1234')) openAdmin();
+            else if(pin) alert('Code incorrect.');
+        }
+    });
+
+    // Trap focus + ESC dans la modale
+    modal.addEventListener('keydown', (e)=>{
+      if(e.key === 'Escape'){ closeModal(); }
+      if(e.key === 'Tab'){
+        const focusables = modal.querySelectorAll('button, textarea');
+        if(!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length-1];
+        if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+        else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+      }
+    });
+
+    // ========= Admin (appui long coin bas-droit) =========
+    const hotspot = document.getElementById('hotspot'); let pressTimer=null;
+    function askPin(){
+      const pin = prompt('Entrer le code administrateur');
+      if(pin === PIN_CODE){ openAdmin(); }
+      else if(pin){ alert('Code incorrect.'); }
+    }
+    hotspot.addEventListener('pointerdown', ()=>{ pressTimer = setTimeout(askPin, 900); });
+    hotspot.addEventListener('pointerup',   ()=>{ clearTimeout(pressTimer); });
+    hotspot.addEventListener('pointerleave',()=>{ clearTimeout(pressTimer); });
+
+    function openAdmin(){ admin.classList.add('open'); hideNudge(); clearTimeout(idleTimer); updateAdminUI(); renderComments(); }
+    function closeAdmin(){ admin.classList.remove('open'); resetIdle(); }
+    closeAdminBtn.addEventListener('click', closeAdmin);
+    admin.addEventListener('click', (e)=>{ if(e.target===admin) closeAdmin(); });
+    window.addEventListener('keydown', (e)=>{
+      if(e.key==='Escape' && admin.classList.contains('open')) closeAdmin();
+    });
+
+    // ========= UI utils =========
+    function fillTotals(){
+      const v = loadVotes(); const total = (v.ok||0)+(v.meh||0)+(v.bad||0);
+      const pct = (n)=> total? Math.round(n*100/total):0;
+      totalsBox.innerHTML = `
+        <div class="chip">Total : ${total}</div>
+        <div class="chip">😃 Satisfait : ${v.ok||0} (${pct(v.ok||0)}%)</div>
+        <div class="chip">😐 Moyen : ${v.meh||0} (${pct(v.meh||0)}%)</div>
+        <div class="chip">😞 Pas satisfait : ${v.bad||0} (${pct(v.bad||0)}%)</div>
+        <div class="chip" title="Dernière réinitialisation">Depuis : ${new Date(v.lastReset||Date.now()).toLocaleString()}</div>`;
+    }
+    function drawChart(){
+      const v = loadVotes(); const ctx = chartCanvas.getContext('2d');
+      const W = chartCanvas.width, H = chartCanvas.height; ctx.clearRect(0,0,W,H);
+      const data = [
+        {label:'Satisfait', val: v.ok||0, color:'#10b981'},
+        {label:'Moyen', val: v.meh||0, color:'#f59e0b'},
+        {label:'Pas satisfait', val: v.bad||0, color:'#ef4444'}
+      ];
+      const max = Math.max(1, ...data.map(d=>d.val));
+      const pad = 36; const gap = 28; const barW = (W - pad*2 - gap*2) / 3;
+      ctx.font = '14px system-ui, -apple-system, Segoe UI, Roboto'; ctx.textAlign = 'center';
+      data.forEach((d,i)=>{
+        const x = pad + i*(barW+gap);
+        const h = Math.round((H - 70) * d.val / max);
+        const y = H - 40 - h;
+        ctx.fillStyle = d.color; ctx.globalAlpha = .9; ctx.fillRect(x, y, barW, h);
+        ctx.globalAlpha = 1; ctx.fillStyle = '#111827'; ctx.fillText(String(d.val), x + barW/2, y - 8);
+        ctx.fillStyle = '#4b5563'; ctx.fillText(d.label, x + barW/2, H - 18);
+      });
+      ctx.strokeStyle = '#e5e7eb'; ctx.beginPath(); ctx.moveTo(18, H-40); ctx.lineTo(W-18, H-40); ctx.stroke();
+    }
+    function updateAdminUI(){ fillTotals(); drawChart(); }
+
+    // ========= Commentaires: rendu + outils =========
+    function renderComments(){
+      const term = (commentSearch.value || '').trim().toLowerCase();
+      const list = loadFeedback().slice().sort((a,b)=> new Date(b.at) - new Date(a.at));
+      const filtered = term ? list.filter(it=> (it.text||'').toLowerCase().includes(term)) : list;
+      commentsCount.textContent = filtered.length;
+      commentsList.innerHTML = filtered.map(it=>{
+        const d = new Date(it.at||Date.now());
+        const when = d.toLocaleString();
+        const text = (it.text||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        return `<div class="comment-item">
+          <div class="comment-date">${when}</div>
+          <div class="comment-text">${text}</div>
+        </div>`;
+      }).join('') || `<div class="comment-item"><div class="comment-text" style="color:#64748b">Aucun commentaire pour le moment.</div></div>`;
+    }
+    commentSearch.addEventListener('input', renderComments);
+
+    function toCsvText(rows){
+      const esc = (s)=> ('"'+ String(s).replace(/"/g,'""').replace(/\r?\n/g,' ') +'"');
+      const head = 'date,text';
+      const body = rows.map(r=> `${esc(r.at)} , ${esc(r.text)}`).join('\\n');
+      return head + '\\n' + body + '\\n';
+    }
+    exportCsvBtn.addEventListener('click', ()=>{
+      const rows = loadFeedback().slice().sort((a,b)=> new Date(b.at) - new Date(a.at));
+      const csv = toCsvText(rows);
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().replace(/[:.]/g,'-');
+      a.href = url; a.download = `commentaires-${stamp}.csv`;
+      document.body.appendChild(a); a.click();
+      setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 0);
+      showToast('Export CSV téléchargé');
+    });
+    copyCommentsBtn.addEventListener('click', async ()=>{
+      const rows = loadFeedback().slice().sort((a,b)=> new Date(b.at) - new Date(a.at));
+      const text = rows.map(r=> `• [${new Date(r.at).toLocaleString()}] ${r.text}`).join('\\n');
+      try{
+        await navigator.clipboard.writeText(text || 'Aucun commentaire.');
+        showToast('Commentaires copiés');
+      }catch{
+        showToast('Impossible de copier');
+      }
+    });
+    clearFeedbackBtn.addEventListener('click', ()=>{
+      if(!confirm('Supprimer tous les commentaires ?')) return;
+      saveFeedback([]);
+      renderComments();
+      showToast('Commentaires supprimés');
+    });
+
+    // ========= Boutons Admin: Export / Reset =========
+    exportBtn.addEventListener('click', ()=>{
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        votes: loadVotes(),
+        feedback: loadFeedback()
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().replace(/[:.]/g,'-');
+      a.href = url; a.download = `satisfaction-export-${stamp}.json`;
+      document.body.appendChild(a); a.click();
+      setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 0);
+      showToast('Export JSON téléchargé');
+    });
+
+    resetBtn.addEventListener('click', ()=>{
+      const ok = confirm('Réinitialiser les votes du jour ?');
+      if(!ok) return;
+      saveVotes({...defaults, lastReset: new Date().toISOString()});
+      updateAdminUI();
+      showToast('Votes réinitialisés');
+    });
+
+    // ========= Premier rendu =========
+    document.getElementById('year').textContent = new Date().getFullYear();
+    updateAdminUI(); renderComments(); resetIdle();
+  </script>
+</body>
+</html>
